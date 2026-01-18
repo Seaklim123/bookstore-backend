@@ -14,7 +14,7 @@ class BookController extends Controller
         return response()->json($books);
     }
 
-    public function store(Request $request)
+   public function store(Request $request)
     {
         $validated = $request->validate([
             'category_id' => 'required|exists:categories,id',
@@ -24,7 +24,7 @@ class BookController extends Controller
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'stock' => 'required|integer|min:0',
-            'cover_image' => 'nullable|string',
+            'cover_image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
             'pages' => 'nullable|integer',
             'publisher' => 'nullable|string',
             'published_date' => 'nullable|date',
@@ -32,9 +32,19 @@ class BookController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        // ✅ Step 1: create the book first
         $book = Book::create($validated);
+
+        // ✅ Step 2: handle image AFTER book exists
+        if ($request->hasFile('cover_image')) {
+            $path = $request->file('cover_image')->store('books', 'public');
+            $book->cover_image = $path;
+            $book->save();
+        }
+
         return response()->json($book->load('category'), 201);
     }
+
 
     public function show(Book $book)
     {
@@ -43,25 +53,33 @@ class BookController extends Controller
 
     public function update(Request $request, Book $book)
     {
-        $validated = $request->validate([
-            'category_id' => 'sometimes|exists:categories,id',
-            'title' => 'sometimes|string|max:255',
-            'author' => 'sometimes|string|max:255',
-            'isbn' => 'sometimes|string|unique:books,isbn,' . $book->id,
-            'description' => 'nullable|string',
-            'price' => 'sometimes|numeric|min:0',
-            'stock' => 'sometimes|integer|min:0',
-            'cover_image' => 'nullable|string',
-            'pages' => 'nullable|integer',
-            'publisher' => 'nullable|string',
-            'published_date' => 'nullable|date',
-            'language' => 'nullable|string',
-            'is_active' => 'boolean',
-        ]);
+    $validated = $request->validate([
+        'category_id' => 'sometimes|exists:categories,id',
+        'title' => 'sometimes|string|max:255',
+        'author' => 'sometimes|string|max:255',
+        'isbn' => 'sometimes|string|unique:books,isbn,' . $book->id,
+        'description' => 'nullable|string',
+        'price' => 'sometimes|numeric|min:0',
+        'stock' => 'sometimes|integer|min:0',
+        'cover_image' => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
+        'pages' => 'nullable|integer',
+        'publisher' => 'nullable|string',
+        'published_date' => 'nullable|date',
+        'language' => 'nullable|string',
+        'is_active' => 'boolean',
+    ]);
 
-        $book->update($validated);
-        return response()->json($book->load('category'));
+    // If a new image is uploaded, store it and include in validated
+    if ($request->hasFile('cover_image')) {
+        $path = $request->file('cover_image')->store('books', 'public');
+        $validated['cover_image'] = $path; // ✅ add to validated array
     }
+
+    $book->update($validated); // update all fields including cover_image
+
+    return response()->json($book->load('category'), 200);
+    }
+
 
     public function destroy(Book $book)
     {

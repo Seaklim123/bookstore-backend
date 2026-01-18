@@ -10,9 +10,6 @@ class PermissionSeeder extends Seeder
 {
     public function run(): void
     {
-        // Reset cached roles and permissions
-        app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
-
         // Create permissions (only if they don't exist)
         $permissions = [
             'user-list',
@@ -39,26 +36,10 @@ class PermissionSeeder extends Seeder
         ];
 
         foreach ($permissions as $permission) {
-            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
+            $old_permission = Permission::where('name', $permission)->first();
+            if (!$old_permission) {
+                Permission::create(['name' => $permission]);
+            }
         }
-
-        // Create roles (only if they don't exist)
-        $adminRole = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
-        $editorRole = Role::firstOrCreate(['name' => 'Editor', 'guard_name' => 'web']);
-        $viewerRole = Role::firstOrCreate(['name' => 'Viewer', 'guard_name' => 'web']);
-
-        // Sync permissions (this won't duplicate)
-        $adminRole->syncPermissions(Permission::all());
-        
-        $editorRole->syncPermissions([
-            'book-list', 'book-create', 'book-edit',
-            'category-list', 'category-create', 'category-edit',
-            'dashboard-view'
-        ]);
-
-        $viewerRole->syncPermissions([
-            'book-list', 'category-list', 'order-list', 'dashboard-view'
-        ]);
-
     }
 }

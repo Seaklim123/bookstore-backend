@@ -20,18 +20,16 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
-            throw ValidationException::withMessages([
-                'email' => ['The provided credentials are incorrect.'],
-            ]);
+            return response()->json([
+            'message' => 'Invalid email or password',
+            ], 401);
         }
 
-        if (!$user->isAdmin()) {
-            throw ValidationException::withMessages([
-                'email' => ['You do not have admin access.'],
-            ]);
+        // hardcode admin email(s)
+        $adminEmails = ['admin@bookstore.com'];
+        if (!in_array($user->email, $adminEmails)) {
+            return response()->json(['message' => 'No admin access'], 403);
         }
-        $user->tokens()->delete();
-
         $token = $user->createToken('admin_token')->plainTextToken;
 
         return response()->json([
